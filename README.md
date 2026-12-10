@@ -81,7 +81,7 @@ After pulling the backend changes and setting `MONGO_URI`, run:
 npm run seed:courses
 ```
 
-The script inserts or refreshes the five course records used by the current VidyaOne catalogue: Banking, UPSC, UPPSC, SSC and Other Government Exams. It preserves an already saved fee unless the matching `COURSE_PRICE_...` variable is set in your root `.env`. New courses default to ₹0 until you configure their actual fees. A zero fee is shown as “Fee to be announced” and checkout remains disabled; no course price is guessed.
+The script inserts or refreshes the current course catalogue: Banking, UPSC, UPPSC, SSC, Other Government Exams, plus ten separate Railway, Defence and Teaching-Eligibility exam programmes. It preserves an already saved fee unless the matching `COURSE_PRICE_...` variable is set in your root `.env`. New courses default to ₹0 until you configure their actual fees. A zero fee is shown as “Fee to be announced” and checkout remains disabled; no course price is guessed.
 
 For example, once you have decided the actual fee, edit the corresponding `COURSE_PRICE_BANKING=...` value in `.env` (amount in rupees) and run `npm run seed:courses` again.
 
