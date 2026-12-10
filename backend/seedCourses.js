@@ -143,14 +143,10 @@ async function seedCourses(){
  try{
   await connectDB();
   for(const courseData of courses){
-   const envKey="COURSE_PRICE_"+courseData.slug.toUpperCase();
-   const configuredPrice=process.env[envKey];
+   // Preserve the fee already stored in MongoDB. New courses start at zero
+   // until an administrator configures their fee in the database.
    const existing=await Course.findOne({slug:courseData.slug}).select("price");
-   let price=existing?.price ?? 0;
-   if(configuredPrice!==undefined && configuredPrice.trim()!==""){
-    price=Number(configuredPrice);
-    if(!Number.isFinite(price)||price<0)throw new Error(envKey+" must be a valid non-negative amount in rupees.");
-   }
+   const price=existing?.price ?? 0;
    const saved=await Course.findOneAndUpdate(
     {slug:courseData.slug},
     {$set:{...courseData,price,isPublished:true}},
