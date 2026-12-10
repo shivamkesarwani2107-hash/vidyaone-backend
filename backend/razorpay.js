@@ -105,6 +105,8 @@ router.post("/payment/verify",verifyToken,async(req,res)=>{
   const gatewayPayment=await razorpayRequest("/payments/"+encodeURIComponent(paymentId),"GET",creds);
   if(gatewayPayment.order_id!==orderId||gatewayPayment.status!=="captured")
    return res.status(409).json({success:false,message:"Payment has not been captured yet. Please contact support before retrying."});
+  if(Number(gatewayPayment.amount)!==Number(enrollment.amount)||String(gatewayPayment.currency||"").toUpperCase()!==String(enrollment.currency||"INR").toUpperCase())
+   return res.status(409).json({success:false,message:"Captured payment amount or currency does not match this enrollment."});
   enrollment.paymentStatus="Paid";enrollment.status="Active";enrollment.razorpayPaymentId=paymentId;enrollment.paidAt=new Date();
   await enrollment.save();
   await Payment.findOneAndUpdate({razorpayOrderId:orderId},{$set:{razorpayPaymentId:paymentId,status:"Paid",paidAt:new Date(),reason:""}});
