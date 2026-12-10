@@ -15,6 +15,16 @@ const coursePrices = [
   { slug: "uppsc", price: 6999 },
   { slug: "ssc", price: 4999 },
   { slug: "other", price: 2999 },
+  { slug: "rrb-ntpc", price: 2999 },
+  { slug: "rrb-group-d", price: 2999 },
+  { slug: "rrb-alp-technician", price: 2999 },
+  { slug: "rrb-je", price: 2999 },
+  { slug: "rpf-constable-si", price: 2999 },
+  { slug: "nda-na", price: 2999 },
+  { slug: "cds", price: 2999 },
+  { slug: "afcat", price: 2999 },
+  { slug: "upsc-capf-ac", price: 2999 },
+  { slug: "ctet-state-tet", price: 2999 },
 ];
 
 async function updateCoursePrices() {
