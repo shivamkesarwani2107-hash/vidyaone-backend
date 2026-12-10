@@ -8,6 +8,15 @@ import Course from "./Course.js";
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({path:path.resolve(__dirname,"../.env")});
 
+// Initial fees (INR) used only when a course has no positive fee in MongoDB.
+const initialCoursePrices = {
+ banking:5000,
+ upsc:9999,
+ uppsc:6999,
+ ssc:4999,
+ other:2999
+};
+
 const courses=[
  {
   slug:"banking",title:"Banking Exams Preparation",category:"Banking",
@@ -143,10 +152,13 @@ async function seedCourses(){
  try{
   await connectDB();
   for(const courseData of courses){
-   // Preserve the fee already stored in MongoDB. New courses start at zero
-   // until an administrator configures their fee in the database.
+   // Keep an existing configured fee. For old/new courses with a zero fee,
+   // save the initial fee into MongoDB so enrollment can create the correct order.
    const existing=await Course.findOne({slug:courseData.slug}).select("price");
-   const price=existing?.price ?? 0;
+   const existingPrice=Number(existing?.price);
+   const price=Number.isFinite(existingPrice)&&existingPrice>0
+    ? existingPrice
+    : Number(initialCoursePrices[courseData.slug]||0);
    const saved=await Course.findOneAndUpdate(
     {slug:courseData.slug},
     {$set:{...courseData,price,isPublished:true}},
