@@ -73,6 +73,18 @@ Example course document:
 
 Faculty profiles live in the `faculties` collection. Student results live in `results` and appear only when both `isPublished` and `publicationConsent` are true.
 
+## Seed the initial course catalogue
+
+After pulling the backend changes and setting `MONGO_URI`, run:
+
+```powershell
+npm run seed:courses
+```
+
+The script inserts or refreshes the five course records used by the current VidyaOne catalogue: Banking, UPSC, UPPSC, SSC and Other Government Exams. It preserves an already saved fee unless the matching `COURSE_PRICE_...` variable is set in your root `.env`. New courses default to ₹0 until you configure their actual fees. A zero fee is shown as “Fee to be announced” and checkout remains disabled; no course price is guessed.
+
+For example, once you have decided the actual fee, edit the corresponding `COURSE_PRICE_BANKING=...` value in `.env` (amount in rupees) and run `npm run seed:courses` again.
+
 ## Payment safety
 
 The server calculates the fee from the course record, creates the Razorpay order, verifies the HMAC signature, then confirms the payment is captured before activating the enrolment. The Razorpay secret must never be added to the React app.

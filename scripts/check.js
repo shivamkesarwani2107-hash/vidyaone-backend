@@ -3,7 +3,8 @@ const files=[
  "backend/home.js","backend/mongoose.js","backend/User.js","backend/joinNow.js",
  "backend/Course.js","backend/Enrollment.js","backend/Payment.js","backend/ContactEnquiry.js",
  "backend/Faculty.js","backend/Result.js","backend/verifyToken.js","backend/auth.js",
- "backend/profile.js","backend/courses.js","backend/razorpay.js","backend/ai.js","backend/sendEmail.js"
+ "backend/profile.js","backend/courses.js","backend/razorpay.js","backend/ai.js",
+ "backend/sendEmail.js","backend/seedCourses.js"
 ];
 let failed=false;
 for(const file of files){
