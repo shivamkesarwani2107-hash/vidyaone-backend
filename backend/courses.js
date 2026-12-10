@@ -46,8 +46,8 @@ const aboutPage={
 
 router.get("/site/home",async(_req,res)=>{
  try{
-  let featuredCourses=await Course.find({...visible,featured:true}).select("title slug category tagline description").sort({updatedAt:-1}).limit(6).lean();
-  if(!featuredCourses.length)featuredCourses=await Course.find(visible).select("title slug category tagline description").sort({updatedAt:-1}).limit(6).lean();
+  let featuredCourses=await Course.find({...visible,featured:true}).select("title slug category tagline description price").sort({updatedAt:-1}).limit(6).lean();
+  if(!featuredCourses.length)featuredCourses=await Course.find(visible).select("title slug category tagline description price").sort({updatedAt:-1}).limit(6).lean();
   return res.json({success:true,page:homePage,featuredCourses});
  }catch(e){console.error("Home page:",e.message);return res.status(500).json({success:false,message:"Could not load the homepage."});}
 });
