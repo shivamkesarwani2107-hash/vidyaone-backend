@@ -1,33 +1,209 @@
-import {Router} from "express";
-import Enrollment from "./Enrollment.js";
+import { Router } from "express";
 import verifyToken from "./verifyToken.js";
-const router=Router();
+import Enrollment from "./Enrollment.js";
+import Course from "./Course.js";
+import User from "./User.js";
 
-router.post("/ai/ask",verifyToken,async(req,res)=>{
- try{
-  const enrollmentId=String(req.body.enrollmentId||""),question=String(req.body.question||"").trim();
-  if(!enrollmentId||!question)return res.status(400).json({success:false,message:"Enrollment ID and question are required."});
-  if(question.length>2000)return res.status(400).json({success:false,message:"Please keep your question under 2,000 characters."});
-  if(!process.env.OPENAI_API_KEY)return res.status(503).json({success:false,message:"VidyaOne AI is not configured yet. Please contact the institute."});
-  const enrollment=await Enrollment.findById(enrollmentId).populate("course");
-  if(!enrollment||String(enrollment.user)!==String(req.userId))return res.status(404).json({success:false,message:"Enrollment not found."});
-  if(enrollment.status!=="Active"||enrollment.paymentStatus!=="Paid")return res.status(403).json({success:false,message:"AI assistance is available after your course is activated."});
-  const c=enrollment.course;
-  const context={title:c?.title||enrollment.courseName,description:c?.description||"",subjects:c?.subjects||[],highlights:c?.highlights||[],materials:(c?.materials||[]).map(m=>({title:m.title,description:m.description}))};
-  const input=[
-   "You are VidyaOne's course learning assistant.",
-   "Answer clearly and accurately at the student's learning level.",
-   "Use the course context when relevant. Do not claim that a topic is in the syllabus unless the context supports it.",
-   "If the question is outside the course context, say so and provide only general educational guidance.",
-   "Course context: "+JSON.stringify(context).slice(0,12000),
-   "Student question: "+question
-  ].join("\n\n");
-  const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+process.env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({model:process.env.OPENAI_MODEL||"gpt-4o-mini",input,max_output_tokens:900})});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok){console.error("OpenAI request failed:",data.error?.message||response.status);return res.status(502).json({success:false,message:"AI assistant could not answer right now. Please try again."});}
-  const answer=data.output_text||(data.output||[]).flatMap(item=>item.content||[]).filter(item=>item.type==="output_text").map(item=>item.text).join("\n");
-  if(!answer)return res.status(502).json({success:false,message:"AI assistant returned an empty response. Please try again."});
-  return res.json({success:true,answer});
- }catch(e){console.error("AI ask:",e.message);return res.status(500).json({success:false,message:"AI assistant is temporarily unavailable."});}
+const router = Router();
+
+const MAX_QUESTION_LENGTH = 4000;
+const MAX_HISTORY_MESSAGES = 12;
+
+function extractResponseText(data) {
+  if (typeof data.output_text === "string" && data.output_text.trim()) {
+    return data.output_text.trim();
+  }
+  return (data.output || [])
+    .flatMap((item) => item.content || [])
+    .filter((item) => item.type === "output_text" && item.text)
+    .map((item) => item.text)
+    .join("\n")
+    .trim();
+}
+
+async function callStudyAI({ systemPrompt, messages }) {
+  if (!process.env.OPENAI_API_KEY) {
+    const error = new Error("VidyaOne AI is not configured. Add OPENAI_API_KEY to the backend .env file.");
+    error.status = 503;
+    throw error;
+  }
+
+  const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
+  const input = messages.map((message) => ({
+    role: message.role,
+    content: [{ type: "input_text", text: message.content }],
+  }));
+
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + process.env.OPENAI_API_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      instructions: systemPrompt,
+      input,
+      max_output_tokens: 1200,
+    }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    console.error("VidyaOne AI provider error:", data.error?.message || response.status);
+    const error = new Error(
+      response.status === 429
+        ? "AI usage limit reached. Please try again later."
+        : "AI assistant could not answer right now. Please try again."
+    );
+    error.status = 502;
+    throw error;
+  }
+
+  const answer = extractResponseText(data);
+  if (!answer) {
+    const error = new Error("AI returned an empty response. Please try again.");
+    error.status = 502;
+    throw error;
+  }
+  return answer;
+}
+
+router.post("/ai/ask", verifyToken, async (req, res) => {
+  try {
+    const enrollmentId = String(req.body.enrollmentId || "");
+    const question = String(req.body.question || "").trim();
+
+    if (!enrollmentId || !question) {
+      return res.status(400).json({ success: false, message: "Enrollment ID and question are required." });
+    }
+    if (question.length > 2000) {
+      return res.status(400).json({ success: false, message: "Please keep your question under 2,000 characters." });
+    }
+
+    const enrollment = await Enrollment.findById(enrollmentId).populate("course");
+    if (!enrollment || String(enrollment.user) !== String(req.userId)) {
+      return res.status(404).json({ success: false, message: "Enrollment not found." });
+    }
+    if (enrollment.status !== "Active" || enrollment.paymentStatus !== "Paid") {
+      return res.status(403).json({ success: false, message: "AI assistance is available after your course is activated." });
+    }
+
+    const course = enrollment.course;
+    const context = {
+      title: course?.title || enrollment.courseName,
+      description: course?.description || "",
+      subjects: course?.subjects || [],
+      highlights: course?.highlights || [],
+      materials: (course?.materials || []).map((material) => ({
+        title: material.title,
+        description: material.description,
+      })),
+    };
+
+    const answer = await callStudyAI({
+      systemPrompt: [
+        "You are VidyaOne's course learning assistant.",
+        "Explain concepts clearly, step by step, at the student's level.",
+        "Use the supplied course context when relevant. Never claim a topic is in the course syllabus unless the context supports it.",
+        "If a question is outside this course, say so briefly and still offer general educational help.",
+        "Use examples, formulas, and short summaries when useful. Do not fabricate facts or exam notifications.",
+        "For time-sensitive exam dates, vacancies, eligibility or official rules, tell the student to verify the latest official notification.",
+      ].join("\n"),
+      messages: [{
+        role: "user",
+        content: "Course context: " + JSON.stringify(context).slice(0, 12000) + "\n\nStudent question: " + question,
+      }],
+    });
+
+    return res.json({ success: true, answer });
+  } catch (error) {
+    console.error("Course AI error:", error.message);
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.status ? error.message : "AI assistant is temporarily unavailable.",
+    });
+  }
 });
+
+// General tutor for signed-in students: exam, classroom, subject and concept doubts.
+router.post("/ai/chat", verifyToken, async (req, res) => {
+  try {
+    const question = String(req.body.question || "").trim();
+    const subject = String(req.body.subject || "General").trim().slice(0, 80);
+    const exam = String(req.body.exam || "").trim().slice(0, 100);
+    const level = String(req.body.level || "Beginner").trim().slice(0, 40);
+    const requestedHistory = Array.isArray(req.body.history) ? req.body.history : [];
+
+    if (!question) {
+      return res.status(400).json({ success: false, message: "Please enter your doubt first." });
+    }
+    if (question.length > MAX_QUESTION_LENGTH) {
+      return res.status(400).json({ success: false, message: "Please keep your question under 4,000 characters." });
+    }
+
+    const user = await User.findById(req.userId).select("name");
+    if (!user) {
+      return res.status(401).json({ success: false, message: "Please login again to use VidyaOne AI." });
+    }
+
+    const history = requestedHistory
+      .slice(-MAX_HISTORY_MESSAGES)
+      .filter((message) =>
+        message &&
+        ["user", "assistant"].includes(message.role) &&
+        typeof message.content === "string" &&
+        message.content.trim() &&
+        message.content.length <= MAX_QUESTION_LENGTH
+      )
+      .map((message) => ({ role: message.role, content: message.content.trim() }));
+
+    const courses = await Enrollment.find({
+      user: req.userId,
+      status: "Active",
+      paymentStatus: "Paid",
+    }).populate("course", "title subjects").limit(8).lean();
+
+    const enrolledContext = courses
+      .filter((item) => item.course)
+      .map((item) => ({
+        title: item.course.title,
+        subjects: (item.course.subjects || []).map((entry) => ({
+          name: entry.name,
+          topics: (entry.topics || []).slice(0, 20),
+        })),
+      }));
+
+    const systemPrompt = [
+      "You are VidyaOne AI Tutor, a patient and reliable academic learning assistant for Indian students.",
+      "Help with classroom lessons, homework concepts, school/college subjects, competitive exam preparation and general academic doubts.",
+      "First understand what the student is asking. Explain in simple language, then give a clear step-by-step explanation and a small example when useful.",
+      "Adapt the difficulty to the student's selected level. If the student asks in Hindi or Hinglish, reply in the same language; otherwise reply in the language they use.",
+      "For maths, show the working steps. For science, explain the concept and practical meaning. For commerce, explain with realistic examples. For programming, explain the logic and code safely.",
+      "Do not pretend to know the student's exact classroom notes, teacher's explanation, exam paper, syllabus or official notification unless it is provided in the chat or course context.",
+      "For current exam dates, vacancies, eligibility and official rules, clearly say these can change and recommend checking the latest official notification. Never invent dates or numbers.",
+      "If a request is unclear, make a reasonable interpretation and state it briefly rather than refusing. Be supportive, concise and accurate.",
+      "Student name: " + user.name,
+      "Selected subject: " + subject,
+      "Target exam/class: " + (exam || "Not specified"),
+      "Learning level: " + level,
+      "Enrolled course context (use only if relevant): " + JSON.stringify(enrolledContext).slice(0, 7000),
+    ].join("\n");
+
+    const messages = [
+      ...history,
+      { role: "user", content: question },
+    ];
+
+    const answer = await callStudyAI({ systemPrompt, messages });
+    return res.json({ success: true, answer });
+  } catch (error) {
+    console.error("VidyaOne AI chat error:", error.message);
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.status ? error.message : "AI tutor is temporarily unavailable. Please try again.",
+    });
+  }
+});
+
 export default router;
