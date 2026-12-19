@@ -10,53 +10,56 @@ const MAX_QUESTION_LENGTH = 4000;
 const MAX_HISTORY_MESSAGES = 12;
 
 function extractResponseText(data) {
-  if (typeof data.output_text === "string" && data.output_text.trim()) {
-    return data.output_text.trim();
-  }
-  return (data.output || [])
-    .flatMap((item) => item.content || [])
-    .filter((item) => item.type === "output_text" && item.text)
-    .map((item) => item.text)
+  return (data.candidates?.[0]?.content?.parts || [])
+    .filter((part) => typeof part.text === "string")
+    .map((part) => part.text)
     .join("\n")
     .trim();
 }
 
 async function callStudyAI({ systemPrompt, messages }) {
-  if (!process.env.OPENAI_API_KEY) {
-    const error = new Error("VidyaOne AI is not configured. Add OPENAI_API_KEY to the backend .env file.");
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    const error = new Error("VidyaOne AI is not configured. Add GEMINI_API_KEY to the backend .env file.");
     error.status = 503;
     throw error;
   }
 
-  const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
-  const input = messages.map((message) => ({
-    role: message.role,
-    content: message.content,
+  // Use a model available on Google's Gemini API free tier.
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+  const contents = messages.map((message) => ({
+    role: message.role === "assistant" ? "model" : "user",
+    parts: [{ text: message.content }],
   }));
 
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + process.env.OPENAI_API_KEY,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      instructions: systemPrompt,
-      input,
-      max_output_tokens: 1200,
-    }),
-  });
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
+    {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: { maxOutputTokens: 1200, temperature: 0.7 },
+      }),
+    }
+  );
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    console.error("VidyaOne AI provider error:", data.error?.message || response.status);
+    const providerMessage = data.error?.message || String(response.status);
+    console.error("VidyaOne Gemini provider error:", providerMessage);
     const error = new Error(
       response.status === 429
-        ? "AI usage limit reached. Please try again later."
-        : "AI assistant could not answer right now. Please try again."
+        ? "Free AI limit reached. Please wait for the quota reset or try again later."
+        : response.status === 400
+          ? "Gemini rejected the request. Check GEMINI_MODEL and your API key."
+          : "AI assistant could not answer right now. Please try again."
     );
-    error.status = 502;
+    error.status = response.status === 429 ? 429 : 502;
     throw error;
   }
 
