@@ -31,7 +31,7 @@ async function callStudyAI({ systemPrompt, messages }) {
   const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
   const input = messages.map((message) => ({
     role: message.role,
-    content: [{ type: "input_text", text: message.content }],
+    content: message.content,
   }));
 
   const response = await fetch("https://api.openai.com/v1/responses", {
