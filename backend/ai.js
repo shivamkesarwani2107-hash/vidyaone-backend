@@ -26,7 +26,7 @@ async function callStudyAI({ systemPrompt, messages }) {
   }
 
   // Use a model available on Google's Gemini API free tier.
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const contents = messages.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",
     parts: [{ text: message.content }],
@@ -50,14 +50,16 @@ async function callStudyAI({ systemPrompt, messages }) {
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const providerMessage = data.error?.message || String(response.status);
-    console.error("VidyaOne Gemini provider error:", providerMessage);
+    const providerMessage = String(data.error?.message || "No provider error details returned").slice(0, 500);
+    console.error("VidyaOne Gemini provider error:", response.status, providerMessage);
     const error = new Error(
       response.status === 429
-        ? "Free AI limit reached. Please wait for the quota reset or try again later."
-        : response.status === 400
-          ? "Gemini rejected the request. Check GEMINI_MODEL and your API key."
-          : "AI assistant could not answer right now. Please try again."
+        ? "Free AI limit reached. Check your Gemini AI Studio rate limits and try again later."
+        : response.status === 400 || response.status === 404
+          ? "Gemini model/request error (" + response.status + "): " + providerMessage
+          : response.status === 401 || response.status === 403
+            ? "Gemini access denied (" + response.status + "): " + providerMessage
+            : "Gemini provider error (" + response.status + "): " + providerMessage
     );
     error.status = response.status === 429 ? 429 : 502;
     throw error;
