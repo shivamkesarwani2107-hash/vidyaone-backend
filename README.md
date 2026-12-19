@@ -41,7 +41,20 @@ All routes are available under `/api`. Root aliases are retained for older clien
 - Public: `GET /site/home`, `GET /site/about`, `GET /site/settings`, `GET /courses`, `GET /courses/:slug`, `GET /faculty`, `GET /results`, `POST /contact`.
 - Authentication: `POST /signup`, `POST /login`, `GET /profile`, `PUT /profile`.
 - Enrolment and payment: `POST /enrollment/create-order`, `GET /enrollment/my-enrollments`, `GET /enrollment/:enrollmentId`, `GET /enrollment/:enrollmentId/content`, `POST /payment/verify`, `POST /payment/failure`.
-- AI: `POST /ai/ask`.
+- AI: `POST /ai/ask` (active paid-course context) and `POST /ai/chat` (general signed-in student tutor).
+
+## VidyaOne AI Tutor
+
+The dashboard includes a general AI Tutor at `/ai-tutor`. Students can ask classroom, homework, subject and competitive-exam questions in Hindi, Hinglish or English. The route requires a valid login token.
+
+Set these backend-only values in the root `.env` file:
+
+```env
+OPENAI_API_KEY=your_openai_api_key
+OPENAI_MODEL=gpt-4o-mini
+```
+
+Keep the OpenAI key on the backend only. Never prefix it with `REACT_APP_` or commit it to Git. The frontend sends authenticated requests to `POST /api/ai/chat`; the backend returns `{ success: true, answer }`. AI responses require an active OpenAI API account with available API billing/usage.
 
 ## Add course data
 
