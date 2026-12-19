@@ -30,7 +30,7 @@ See [.env.example](.env.example). Never commit the real `.env`, database credent
 - `MONGO_URI`, `JWT_SECRET`, `PORT`: server and database configuration.
 - `CLIENT_ORIGIN`: comma-separated allowed browser origins.
 - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`: server-side payment order creation and verification.
-- `OPENAI_API_KEY`, `OPENAI_MODEL`: optional course AI assistant.
+- `GEMINI_API_KEY`, `GEMINI_MODEL`: optional Gemini-powered AI tutor (free-tier model availability and quotas depend on your Google AI Studio project).
 - `CONTACT_EMAIL`, `CONTACT_PHONE`, `CONTACT_ADDRESS`, `CONTACT_WHATSAPP`: contact page details.
 - `RESEND_API_KEY`, `EMAIL_FROM`: optional enquiry email notifications.
 
@@ -50,11 +50,14 @@ The dashboard includes a general AI Tutor at `/ai-tutor`. Students can ask class
 Set these backend-only values in the root `.env` file:
 
 ```env
-OPENAI_API_KEY=your_openai_api_key
-OPENAI_MODEL=gpt-4o-mini
+GEMINI_API_KEY=your_google_ai_studio_api_key
+GEMINI_MODEL=gemini-2.5-flash-lite
 ```
 
-Keep the OpenAI key on the backend only. Never prefix it with `REACT_APP_` or commit it to Git. The frontend sends authenticated requests to `POST /api/ai/chat`; the backend returns `{ success: true, answer }`. AI responses require an active OpenAI API account with available API billing/usage.
+Create a key at [Google AI Studio](https://aistudio.google.com/apikey). The backend calls the Gemini API directly; the key must stay on the server and must never be prefixed with `REACT_APP_` or committed to Git. The frontend sends authenticated requests to `POST /api/ai/chat`; the backend returns `{ success: true, answer }`.
+
+The configured model is intended for Google's Gemini API free tier, subject to project eligibility, current model availability and per-project rate limits. Free access is not unlimited; requests may be rejected when quotas are exhausted. Google states that free-tier content may be used to improve its products, so do not send sensitive personal information. See [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) and [billing and tiers](https://ai.google.dev/gemini-api/docs/billing).
+
 
 ## Add course data
 
