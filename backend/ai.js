@@ -156,7 +156,11 @@ router.post("/ai/chat", verifyToken, async (req, res) => {
         message.content.trim() &&
         message.content.length <= MAX_QUESTION_LENGTH
       )
-      .map((message) => ({ role: message.role, content: message.content.trim() }));
+      .map((message) => ({ role: message.role, content: message.content.trim() }))
+      // The current question is added separately below.
+      .filter((message, index, items) =>
+        !(index === items.length - 1 && message.role === "user" && message.content === question)
+      );
 
     const courses = await Enrollment.find({
       user: req.userId,
